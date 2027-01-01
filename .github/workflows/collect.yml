@@ -1,0 +1,29 @@
+name: Collect
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push: # a new or changed job runs at once
+    branches: [main]
+    paths: [.github/workflows/collect.yml]
+permissions:
+  contents: write # releases and the README
+concurrency: collect # one run at a time
+jobs:
+  collect:
+    runs-on: ubuntu-slim
+    env:
+      COLLECTOR_COMMIT: c6be8f556bb5cb7bed4198040ddec7d17c51cd02809980e1bbd3467d983c7337 # this one and no other, until the next deployment
+      RELEASE_TOKEN: ${{ github.token }}
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SEVEN_ZIP: ${{ github.workspace }}/collector/github/7zz.sh # fetched only if there is a new version
+    steps:
+      - name: Get the collector
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/collector"
+          git -C collector checkout --quiet "$COLLECTOR_COMMIT"
+          chmod +x collector/github/7zz.sh # an upload through the browser forgets it
+      - name: Fetch, check and publish
+        run: | # the repository is named after its product
+          echo "Collector $COLLECTOR_COMMIT, Node $(node --version)"
+          node collector/src/cli.ts publish "${GITHUB_REPOSITORY#*/}"
